@@ -1,0 +1,8 @@
+model,tokens,weights_gib,kv_gib,layer_mib,control,status,failed_layer,seconds,p1_max_abs,p1_relative_l2,p1_top1_match
+Phi,46080,7.11731529236,16.875,540,native_cache,oom,4,,,,
+Phi,46080,7.11731529236,16.875,540,tiled_cache,oom,14,,,,
+Phi,46080,7.11731529236,16.875,540,native_no_cache,ok,,9.13414654299,0.75,0.0104686708283,True
+Llama,24576,12.5512771606,12,384,native_cache,oom,1,,,,
+Llama,24576,12.5512771606,12,384,tiled_cache,oom,5,,,,
+Llama,24576,12.5512771606,12,384,native_no_cache,oom,1,,,,
+Llama,24576,12.5512771606,12,384,tiled_mlp_no_cache,ok,,5.86211024306,0.0390625,0.00213365780341,True

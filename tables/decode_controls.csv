@@ -1,0 +1,3 @@
+tokens,layer_steps,d1_d2_attn_max,d1_fp64_max,d2_fp64_max,log_z_max,diagnostic_limit,bf16_attn_elements_different,compared_elements,min_reference_margin,matched_kernels,matched_logits_and_tail
+46080,256,4.41074371338e-05,8.74481109445e-05,5.69305328195e-05,3.44077384895e-06,0.0001,683,786432,5.5,3,True
+33792,256,4.02927398682e-05,8.15402414589e-05,4.83231304407e-05,2.06621128562e-06,0.0001,493,786432,7.5,3,True
