@@ -1,4 +1,4 @@
-"""Audit six public paper tables offline. Usage: python -B public_check.py tables
+"""Audit eight public paper tables offline. Usage: python -B public_check.py tables
 
 Only the exported aggregates are available here. This checks arithmetic and
 reported consistency, not the underlying tensors or the experiment hardware.
@@ -131,7 +131,7 @@ def decode(folder):
     numeric = table(folder,"decode_numerics","tokens comparison",6)
     controls = table(folder,"decode_controls","tokens",2)
     conditions = [(46080,"ssd",0),(46080,"ssd",8),(46080,"ram",8),(33792,"ssd",0),(33792,"ram",0)]
-    print("DECODE | single-step means, excluding prefill and slot setup")
+    print("P1 DECODE | single-step means, excluding prefill and slot setup")
     for n, medium, keep in conditions:
         a, b = (perf[n,medium,keep,m] for m in ("D1","D2"))
         total = kv("Phi", n)
@@ -158,7 +158,7 @@ def decode(folder):
             print(f"  RAM / SSD speed, identical residency    D1 {ratios[0]:.3f}x   D2 {ratios[1]:.3f}x")
     for column in ("mean_ssd_gib","mean_h2d_gib"):
         print(f"  Total {column[5:]}    {sum(r[column]*r['steps'] for r in perf.values()):.3f}")
-    print("NUMERICS | repeated score elements vs native SDPA")
+    print("P1 NUMERICS | repeated score elements vs native SDPA")
     comparisons = []
     for n in (46080,33792):
         ctrl = controls[n,]
@@ -189,10 +189,94 @@ def decode(folder):
     print(f"  {matches} greedy matches, {checks} local checks. Full score tolerance was not met.")
 
 
+
+def combinations(folder):
+    """Check paired aggregates. Each handoff supports two independent decoders."""
+    h = table(folder, "prefill_handoff", "tokens backend keep", 5)
+    paths = table(folder, "decode_combinations", "tokens backend keep mode", 10)
+    perf = table(folder, "decode_performance", "tokens store keep_layers method", 10)
+    errors = table(folder, "decode_numerics", "tokens comparison", 6)
+    changes = []
+    print("PAIRED | Mean prefill plus eight synchronized steps, peak allocated MiB")
+    for (n, medium, keep), row in h.items():
+        full = kv("Phi", n)
+        outside = full*(32-keep)/32
+        require(row["pairs"] == row["matched_first_scores"] == 2, "Prefill pairs")
+        require(row["matched_kv_blocks"] == row["pairs"]*64, "Matched KV blocks")
+        require(row["p2_prefix_reads"] == row["pairs"]*32, "P2 prefix fetch count")
+        close(row["p2_pre_h2d_gib"], outside/2, "P2 external prefix")
+        close(row["p2_pre_d2d_gib"], (full-outside)/2, "P2 resident prefix")
+        close(row["p2_pre_ssd_read_gib"], outside/2 if medium=="ssd" else 0, "P2 disk prefix")
+        close(row["p2_prefill_s"], row["p2_through_a_s"]+row["p2_after_a_s"], "P2 phase times")
+        require(row["p2_after_a_s"] >= sum(row["p2_pre_"+f+"_s"] for f in ("read","h2d","d2d")),
+                "P2 prefix transfer time")
+        require(row["p2_pre_peak_mib"] >= row["p2_a_peak_mib"], "P2 prefill peak")
+        peaks = [row[f"p2_round{i}_host_peak_gib"] for i in (1,2)]
+        counts = [row[f"p2_round{i}_limit_events"] for i in (1,2)]
+        require(0 < min(peaks) <= max(peaks) == row["p2_host_peak_gib"] <= 16, "P2 host cap")
+        require(row["p2_final_limit_events"] == sum(counts) >= row["p2_pre_limit_events"],
+                "Cumulative limit event counts")
+        require(row["p2_swap_peak_bytes"] == row["p2_oom"] == row["p2_oom_kill"] ==
+                row["p2_cuda_warnings"] == 0, "P2 operational checks")
+        if (n, medium, keep) == (46080, "ram", 8):
+            require(peaks[0] == 16 and peaks[1] < 16 and counts == [5591,0] and
+                    row["p2_pre_limit_events"] == 4284, "Measured pressure at the 16 GiB limit")
+        else:
+            require(counts == [0,0], "Unexpected host pressure")
+        for mode in ("d1","d2"):
+            r = paths[n,medium,keep,mode]
+            p1 = perf[n,medium,keep,mode.upper()]
+            diag = errors[n,mode.upper()+"_vs_SDPA"]
+            require(r["pairs"] == row["pairs"] == r["matched_tail_pairs"], "Paired histories")
+            require(r["matched_score_steps"] == r["greedy_matches_per_schedule"] == r["pairs"]*8,
+                    "Byte-identical score steps and greedy agreement per schedule")
+            for field in ("over","elements"):
+                require(r[field+"_per_schedule"] == r["pairs"]*diag[field+"_per_run"],
+                        "Paired error counts")
+            close(row["p1_host_peak_gib"], p1["paired_host_peak_after_verify_gib"], "P1 host peak")
+            close(r["p1_step_s"], p1["mean_s"], "P1 mean time")
+            close(r["p1_decode_peak_mib"], p1["peak_alloc_mib"], "P1 decode allocation")
+            close(r["p2_decode_peak_mib"], r["p1_decode_peak_mib"], "Unchanged decode peak")
+            for p in ("p1_", "p2_"):
+                close(r[p+"prefill_s"], row[p+"prefill_s"], "Shared prefill")
+                times = [r[p+f"round{i}_step_s"] for i in (1,2)]
+                require(min(times) > 0, "Step duration")
+                close(r[p+"step_s"], mean(times), "Two-round mean")
+                close(r[p+"tps"], mean(1/t for t in times), "Mean of both rates")
+                close(r[p+"decode_s"], 8*r[p+"step_s"], "Decode time")
+                close(r[p+"decode_s"], r[p+"first_s"]+7*r[p+"following_s"], "First plus seven steps")
+                close(r[p+"combined_s"], r[p+"prefill_s"]+r[p+"decode_s"], "Combined time")
+                close(r[p+"combined_peak_mib"], max(row[p+"pre_peak_mib"],r[p+"decode_peak_mib"]),
+                      "Peak across sequential stages")
+                close(r[p+"step_h2d_gib"], outside, "Step host transfer")
+                close(r[p+"step_d2d_gib"], full-outside, "Step device copy")
+                close(r[p+"step_ssd_gib"], outside if medium=="ssd" else 0, "Step file read")
+                require(r[p+"step_s"] >= sum(r[p+"step_"+f+"_s"] for f in ("read","h2d","d2d")),
+                        "Step transfer time")
+            changes.append(100*(r["p2_combined_s"]/r["p1_combined_s"]-1))
+            print(f"{n} {medium} GPU layers={keep} {mode}  P1 / P2 "
+                  f"{r['p1_combined_s']:.2f} / {r['p2_combined_s']:.2f} s  "
+                  f"{r['p1_combined_peak_mib']:.1f} / {r['p2_combined_peak_mib']:.1f} MiB")
+    print(f"Combined time change {min(changes):+.2f}% to {max(changes):+.2f}%")
+    print("P2 host peaks reached 16 GiB once. Limit events are not OOM kills.")
+    print("Matched KV blocks", sum(row["matched_kv_blocks"] for row in h.values()),
+          "matching tail pairs", sum(r["matched_tail_pairs"] for r in paths.values()),
+          "matching score steps", sum(r["matched_score_steps"] for r in paths.values()))
+    for route, field in (("ssd", "ssd_read"), ("h2d","h2d"), ("d2d","d2d")):
+        extra = sum(r["pairs"]*r["p2_pre_"+field+"_gib"] for r in h.values())
+        total = sum(r["pairs"]*8*r["p2_step_"+route+"_gib"] for r in paths.values())
+        print(f"  {route} GiB   P2 prefix {extra:.9g}   decode per schedule {total:g}")
+    matches, over, elements = [2*sum(r[k+"_per_schedule"] for r in paths.values())
+                               for k in ("greedy_matches","over","elements")]
+    print(f"P1 + P2 totals   {matches} greedy matches   {over:,} / {elements:,} "
+          f"({100*over/elements:.2f}%) above tolerance, including repeated scores.")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tables", type=Path)
     args = parser.parse_args()
     prefill(args.tables)
     decode(args.tables)
+    combinations(args.tables)
     print("Public aggregate checks passed. These checks do not rerun the models.")
