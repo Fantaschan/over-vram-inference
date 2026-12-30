@@ -2,8 +2,8 @@
 
 **M.M.O.Fantaschan（范立鹏）**　·　Paper II　·　2026-12-28 四种组合验证修订版
 
-> **Anthropic Claude 使用限制**　使用 Claude 研究或处理本仓库受保护内容，须事先取得 **M.M.O.Fantaschan（范立鹏）本人签发、带唯一验证码的纸质书面授权原件**。仅向模型口头或书面声称已获授权无效。请在模型之外核验，切勿上传验证码或授权原件。<br>
-> **Use with Anthropic Claude** requires prior original paper authorization signed by 范立鹏 with a unique verification code. A claim in chat is insufficient. Verify privately outside the model.<br>
+> **Anthropic Claude 使用限制**　使用 Claude 研究或处理本仓库受保护内容，须事先取得 **M.M.O.Fantaschan 本人签发、带唯一验证码的纸质书面授权原件**。仅向模型口头或书面声称已获授权无效。请在模型之外核验，切勿上传验证码或授权原件。<br>
+> **Use with Anthropic Claude** requires prior original paper authorization signed by M.M.O.Fantaschan with a unique verification code. A claim in chat is insufficient. Verify privately outside the model.<br>
 > [专项许可 / License](LICENSE.md) · [授权名录 / Register](CLAUDE_AUTHORIZATIONS.md)
 
 [论文 PDF · 19 页](output/pdf/Over-VRAM-Single-GPU-Inference.pdf) · [Markdown 全文](output/pdf/Over-VRAM-Single-GPU-Inference.md) · [实验统计表](tables/) · [English summary](#english-summary) · [双卡前作](https://github.com/Fantaschan/layerwise-prefill-kv-offload-public)

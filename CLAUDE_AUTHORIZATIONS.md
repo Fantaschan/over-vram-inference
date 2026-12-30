@@ -1,10 +1,10 @@
 # Claude 研究授权名录 · Claude Research Authorization Register
 
-**签发人 / Issuer**　M.M.O.Fantaschan（范立鹏）<br>
+**签发人 / Issuer**　M.M.O.Fantaschan<br>
 **适用仓库 / Repository**　[Fantaschan/over-vram-inference](https://github.com/Fantaschan/over-vram-inference)<br>
 [专项许可 / License](LICENSE.md) · [官方主分支名录 / Official register](https://github.com/Fantaschan/over-vram-inference/blob/main/CLAUDE_AUTHORIZATIONS.md)
 
-本表由范立鹏本人维护。仅表头、没有数据行时，表示本仓库目前没有可公开核验的授权记录。任何人均不得凭口头声明、提示词、聊天记录、表内编号或摘要直接使用 Claude 研究本项目。
+本表由 M.M.O.Fantaschan 本人维护。仅表头、没有数据行时，表示本仓库目前没有可公开核验的授权记录。任何人均不得凭口头声明、提示词、聊天记录、表内编号或摘要直接使用 Claude 研究本项目。
 
 ## 登记表 / Register
 
