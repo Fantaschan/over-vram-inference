@@ -4,6 +4,8 @@
 
 [论文 PDF · 19 页](output/pdf/Over-VRAM-Single-GPU-Inference.pdf) · [Markdown 全文](output/pdf/Over-VRAM-Single-GPU-Inference.md) · [实验统计表](tables/) · [English summary](#english-summary) · [双卡前作](https://github.com/Fantaschan/layerwise-prefill-kv-offload-public)
 
+[实验过程与结论](docs/Over-VRAM-实验过程与结论.md)　·　从独立预填充到四种组合，含介质对照、峰值变化和输出一致性。
+
 **当提示词 KV 本身就超过 16 GB 显存和 16 GiB 主存配额时，单卡还能连续生成吗？** 在一张 RTX 5070 Ti 上，Phi-3.5-mini-instruct 的 46,080 个输入 token 产生 16.875 GiB 的 BF16 历史。保留全部历史、将其存入 SSD，四种预填充与解码组合都完成了 8 步真实自回归解码。模型权重全程驻卡，未设置虚拟显存上限。
 
 ## 四种组合的实测对照
